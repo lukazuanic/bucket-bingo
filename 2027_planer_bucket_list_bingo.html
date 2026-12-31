@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027. Planer — Bucket list & Bingo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0b0b10;
+      --accent: #f43f5e;
+      --accent-hover: #e11d48;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(244, 63, 94, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 92%, rgba(244, 63, 94, 0.08), transparent 40%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Glassmorphism surface */
+    .glass-card {
+      background: rgba(20, 20, 28, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Bucket list item completion animation */
+    .bucket-item-done .bucket-text {
+      text-decoration: line-through;
+      color: #64748b;
+    }
+
+    @keyframes subtleGlow {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .just-completed {
+      animation: subtleGlow 0.65s ease-out;
+    }
+
+    /* Bingo 3D Flip Mechanics */
+    .bingo-scene {
+      perspective: 1000px;
+    }
+
+    .bingo-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .bingo-scene.is-flipped .bingo-inner {
+      transform: rotateY(180deg);
+    }
+
+    .bingo-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 0.75rem;
+      overflow: hidden;
+    }
+
+    /* Hidden Front (when hideMode is active and tile not revealed) */
+    .bingo-front {
+      background: linear-gradient(145deg, #1b1b26 0%, #13131b 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .bingo-front:hover {
+      border-color: rgba(255, 255, 255, 0.35);
+      transform: translateY(-2px);
+    }
+
+    /* Revealed Back */
+    .bingo-back {
+      transform: rotateY(180deg);
+      background-color: #ffffff;
+      color: #0f172a;
+      border: 2px solid #e2e8f0;
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+    }
+
+    .bingo-scene.status-yes .bingo-back {
+      background: linear-gradient(145deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      border-color: #34d399;
+    }
+
+    .bingo-scene.status-no .bingo-back {
+      background: linear-gradient(145deg, #27151b 0%, #1c1014 100%);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+
+    .bingo-scene.status-no .bingo-play-text {
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+
+    /* Winning Bingo Line */
+    .bingo-scene.is-bingo .bingo-back {
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 0 2px #fbbf24, 0 0 22px rgba(251, 191, 36, 0.65) !important;
+      animation: bingoPulse 1.8s infinite ease-in-out;
+    }
+
+    @keyframes bingoPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #fbbf24, 0 0 16px rgba(251, 191, 36, 0.5); }
+      50% { box-shadow: 0 0 0 3px #fde68a, 0 0 28px rgba(251, 191, 36, 0.85); }
+    }
+
+    /* Edit mode textarea */
+    .bingo-textarea {
+      resize: none;
+      background: transparent;
+      outline: none;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 80;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-rose-500 selection:text-white">
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+    <div id="toast-inner" class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 border border-white/15 text-sm font-semibold text-white shadow-2xl backdrop-blur-md">
+      <span id="toast-icon">✨</span>
+      <span id="toast-msg">Spremljeno</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces native confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-white/15">
+      <h3 id="confirm-title" class="text-lg font-bold text-white">Potvrda brisanja</h3>
+      <p id="confirm-desc" class="text-sm text-slate-300 mt-2">Jesi li siguran da želiš očistiti sva polja? Ova radnja se ne može poništiti.</p>
+      <div class="flex items-center justify-end gap-2.5 mt-6">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition cursor-pointer">
+          Odustani
+        </button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-900/40 transition cursor-pointer">
+          Očisti
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input id="json-import-input" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#0b0b10]/85 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Auto-save indicator -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 flex items-center justify-center font-display font-extrabold text-white text-sm shadow-lg shadow-rose-600/25">
+          27
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none">2027. Planer</h1>
+            <span id="save-indicator" class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full transition-opacity duration-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Spremljeno
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Tab Switcher -->
+      <nav class="flex items-center bg-white/5 border border-white/10 p-1 rounded-xl order-3 sm:order-2 w-full sm:w-auto">
+        <button id="tab-btn-bucket" type="button" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-rose-600 text-white shadow-sm">
+          Bucket list
+        </button>
+        <button id="tab-btn-bingo" type="button" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white">
+          Bingo 5×5
+        </button>
+      </nav>
+
+      <!-- Export / Import JSON -->
+      <div class="flex items-center gap-1.5 order-2 sm:order-3">
+        <button id="btn-export-json" type="button" title="Izvezi sigurnosnu kopiju (JSON)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span class="hidden md:inline">Izvoz</span>
+        </button>
+        <button id="btn-import-json" type="button" title="Uvezi sigurnosnu kopiju (JSON)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span class="hidden md:inline">Uvoz</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
+    <!-- ==================== TAB 1: BUCKET LIST 2027 ==================== -->
+    <section id="view-bucket" class="space-y-6">
+      <!-- Stats & Progress Card -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Bucket list 2027</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Dodaj sve ciljeve, želje i planove za 2027. godinu bez ograničenja.</p>
+          </div>
+          <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+            <div class="text-left sm:text-right">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Ukupno</div>
+              <div id="bl-stat-total" class="text-lg sm:text-xl font-extrabold text-white">0</div>
+            </div>
+            <div class="w-px h-7 bg-white/10"></div>
+            <div class="text-left sm:text-right">
+              <div class="text-[11px] uppercase tracking-wider text-emerald-400/80 font-semibold">Ostvareno</div>
+              <div id="bl-stat-done" class="text-lg sm:text-xl font-extrabold text-emerald-400">0</div>
+            </div>
+            <div class="w-px h-7 bg-white/10"></div>
+            <div class="text-left sm:text-right">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Preostalo</div>
+              <div id="bl-stat-left" class="text-lg sm:text-xl font-extrabold text-slate-200">0</div>
+            </div>
+            <div class="w-px h-7 bg-white/10"></div>
+            <div class="text-left sm:text-right">
+              <div class="text-[11px] uppercase tracking-wider text-rose-400/90 font-semibold">Napredak</div>
+              <div id="bl-stat-percent" class="text-lg sm:text-xl font-extrabold text-rose-400">0%</div>
+            </div>
+          </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="mt-4 h-2.5 w-full bg-white/5 rounded-full overflow-hidden border border-white/5">
+          <div id="bl-progress-bar" class="h-full bg-gradient-to-r from-rose-500 via-rose-400 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Quick Add Form -->
+      <form id="bl-add-form" class="glass-card rounded-2xl p-3.5 sm:p-4 shadow-lg flex flex-col md:flex-row gap-2.5">
+        <input
+          id="bl-input-text"
+          type="text"
+          placeholder="Upiši novu stavku za 2027. (npr. Otputovati u Japan)..."
+          class="flex-1 bg-white/5 border border-white/10 focus:border-rose-500/70 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-400 outline-none transition"
+          autocomplete="off"
+        />
+        <div class="flex flex-wrap sm:flex-nowrap gap-2">
+          <select id="bl-input-category" class="flex-1 sm:flex-none bg-[#161620] border border-white/10 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-200 outline-none focus:border-rose-500/70 cursor-pointer">
+            <option value="Osobno">Osobno</option>
+            <option value="Projekti">Projekti</option>
+            <option value="Putovanja">Putovanja</option>
+            <option value="Trening">Trening</option>
+            <option value="Zabava">Zabava</option>
+            <option value="Ostalo">Ostalo</option>
+          </select>
+          <select id="bl-input-priority" class="flex-1 sm:flex-none bg-[#161620] border border-white/10 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-200 outline-none focus:border-rose-500/70 cursor-pointer">
+            <option value="Srednji">Prioritet: Srednji</option>
+            <option value="Visok">Prioritet: Visok</option>
+            <option value="Nizak">Prioritet: Nizak</option>
+          </select>
+          <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white text-sm font-bold shadow-md shadow-rose-900/30 transition cursor-pointer">
+            + Dodaj
+          </button>
+        </div>
+      </form>
+
+      <!-- Filters & Search -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <!-- Status Filter Pills -->
+        <div class="flex items-center gap-1.5 bg-white/5 border border-white/10 p-1 rounded-xl self-start">
+          <button type="button" data-bl-status="all" class="bl-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white/15 text-white transition cursor-pointer">Sve</button>
+          <button type="button" data-bl-status="active" class="bl-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">Neostvareno</button>
+          <button type="button" data-bl-status="done" class="bl-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer">Ostvareno</button>
+        </div>
+
+        <!-- Category Filter & Search -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 md:max-w-lg justify-end">
+          <select id="bl-filter-category" class="bg-[#161620] border border-white/10 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 outline-none focus:border-rose-500/70 cursor-pointer">
+            <option value="all">Sve kategorije</option>
+            <option value="Osobno">Osobno</option>
+            <option value="Projekti">Projekti</option>
+            <option value="Putovanja">Putovanja</option>
+            <option value="Trening">Trening</option>
+            <option value="Zabava">Zabava</option>
+            <option value="Ostalo">Ostalo</option>
+          </select>
+          <div class="relative flex-1 sm:max-w-xs">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input
+              id="bl-search"
+              type="text"
+              placeholder="Pretraži stavke..."
+              class="w-full bg-white/5 border border-white/10 focus:border-rose-500/70 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-white placeholder-slate-400 outline-none transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Bucket List Items Container -->
+      <div id="bl-list" class="space-y-2.5">
+        <!-- Items rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BINGO 2027 (5x5) ==================== -->
+    <section id="view-bingo" class="hidden space-y-5">
+      <!-- Top Controls Bar -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <!-- Mode Switcher (Uređivanje / Praćenje) -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center bg-white/5 border border-white/10 p-1 rounded-xl">
+              <button id="bingo-mode-edit" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white transition cursor-pointer">
+                Uređivanje
+              </button>
+              <button id="bingo-mode-play" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition cursor-pointer">
+                Praćenje / Igra
+              </button>
+            </div>
+
+            <!-- Filled / Bingo Counter -->
+            <div id="bingo-edit-counter" class="text-xs sm:text-sm font-semibold text-slate-300 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
+              Ispunjeno: <span id="bingo-filled-count" class="text-white font-bold">0/25</span>
+            </div>
+
+            <div id="bingo-play-stats" class="hidden flex items-center gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-xl">
+                Ostvareno: <strong id="bingo-hits-count">0/25</strong>
+              </span>
+              <span class="text-xs sm:text-sm font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">
+                Bingo: <strong id="bingo-lines-count">0</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Hide Mode Toggle (visible in Play mode) -->
+            <button id="btn-bingo-hide-mode" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200 transition cursor-pointer">
+              <span id="hide-mode-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              Način skrivanja
+            </button>
+
+            <button id="btn-bingo-shuffle" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200 transition cursor-pointer">
+              Izmiješaj polja
+            </button>
+
+            <button id="btn-bingo-download" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-900/30 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Preuzmi kao sliku (PNG)
+            </button>
+
+            <button id="btn-bingo-clear" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-950/60 hover:border-rose-500/40 border border-white/10 text-xs sm:text-sm font-semibold text-slate-300 hover:text-rose-200 transition cursor-pointer">
+              Očisti mrežu
+            </button>
+          </div>
+        </div>
+
+        <!-- Palette Selector -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-semibold text-slate-400 mr-1">Paleta kartice:</span>
+            <button type="button" data-palette="crimson" class="palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+              <span class="w-3 h-3 rounded-full bg-[#e11d48]"></span> Klasična crvena
+            </button>
+            <button type="button" data-palette="midnight" class="palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+              <span class="w-3 h-3 rounded-full bg-[#18181b] border border-white/30"></span> Tamna ponoćna
+            </button>
+            <button type="button" data-palette="royal" class="palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+              <span class="w-3 h-3 rounded-full bg-[#2563eb]"></span> Kraljevsko plava
+            </button>
+            <button type="button" data-palette="emerald" class="palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+              <span class="w-3 h-3 rounded-full bg-[#059669]"></span> Smaragdno zelena
+            </button>
+            <button type="button" data-palette="purple" class="palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer">
+              <span class="w-3 h-3 rounded-full bg-[#7c3aed]"></span> Ljubičasta
+            </button>
+          </div>
+          <p id="bingo-helper-text" class="text-xs text-slate-400">
+            Klikni u bilo koje polje i upiši svoje predviđanje za 2027.
+          </p>
+        </div>
+      </div>
+
+      <!-- Bingo Card Wrapper (Themed by Palette) -->
+      <div id="bingo-card-frame" class="rounded-3xl p-3 sm:p-6 md:p-8 shadow-2xl transition-colors duration-300 border border-white/15">
+        <!-- Editable Title -->
+        <div class="mb-4 sm:mb-6 text-center">
+          <input
+            id="bingo-title-input"
+            type="text"
+            value="ŠTA ĆE SE DESIT U 2027.?"
+            maxlength="60"
+            class="w-full bg-transparent text-center font-display font-extrabold text-2xl sm:text-3xl md:text-4xl tracking-tight text-white placeholder-white/50 outline-none border-b-2 border-transparent focus:border-white/40 pb-1 transition"
+            placeholder="Upiši naslov kartice..."
+          />
+        </div>
+
+        <!-- 5x5 Grid -->
+        <div id="bingo-grid" class="grid grid-cols-5 gap-1.5 sm:gap-2.5 md:gap-3">
+          <!-- 25 cells rendered by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Constants ---
+      const STORAGE_KEY = 'planer_2027_data_v1';
+
+      const PALETTES = {
+        crimson:  { name: 'Klasična crvena',  bg: '#e11d48', bgGrad: 'linear-gradient(145deg, #f43f5e 0%, #be123c 100%)', canvasBg: '#e11d48' },
+        midnight: { name: 'Tamna ponoćna',    bg: '#18181b', bgGrad: 'linear-gradient(145deg, #27272a 0%, #09090b 100%)', canvasBg: '#18181b' },
+        royal:    { name: 'Kraljevsko plava', bg: '#2563eb', bgGrad: 'linear-gradient(145deg, #3b82f6 0%, #1d4ed8 100%)', canvasBg: '#2563eb' },
+        emerald:  { name: 'Smaragdno zelena', bg: '#059669', bgGrad: 'linear-gradient(145deg, #10b981 0%, #047857 100%)', canvasBg: '#059669' },
+        purple:   { name: 'Ljubičasta',       bg: '#7c3aed', bgGrad: 'linear-gradient(145deg, #8b5cf6 0%, #5b21b6 100%)', canvasBg: '#7c3aed' }
+      };
+
+      const CATEGORY_COLORS = {
+        'Osobno':    'bg-sky-500/15 text-sky-300 border-sky-500/25',
+        'Projekti':  'bg-violet-500/15 text-violet-300 border-violet-500/25',
+        'Putovanja': 'bg-amber-500/15 text-amber-300 border-amber-500/25',
+        'Trening':   'bg-emerald-500/15 text-emerald-300 border-emerald-500/25',
+        'Zabava':    'bg-pink-500/15 text-pink-300 border-pink-500/25',
+        'Ostalo':    'bg-slate-500/15 text-slate-300 border-slate-500/25'
+      };
+
+      const PRIORITY_COLORS = {
+        'Visok':   'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        'Srednji': 'bg-amber-500/10 text-amber-300 border-amber-500/25',
+        'Nizak':   'bg-slate-500/15 text-slate-400 border-slate-500/25'
+      };
+
+      const WINNING_LINES = [
+        [0,1,2,3,4], [5,6,7,8,9], [10,11,12,13,14], [15,16,17,18,19], [20,21,22,23,24],
+        [0,5,10,15,20], [1,6,11,16,21], [2,7,12,17,22], [3,8,13,18,23], [4,9,14,19,24],
+        [0,6,12,18,24], [4,8,12,16,20]
+      ];
+
+      // --- State ---
+      let state = {
+        activeTab: 'bucket', // 'bucket' | 'bingo'
+        bucketList: [], // { id, text, category, priority, done }
+        bingo: {
+          title: 'ŠTA ĆE SE DESIT U 2027.?',
+          palette: 'crimson',
+          mode: 'edit', // 'edit' | 'play'
+          hideMode: false,
+          cells: Array.from({ length: 25 }, () => ({ text: '', status: 'none', revealed: false }))
+        }
+      };
+
+      // Local UI filter state
+      let blFilterStatus = 'all';
+      let blFilterCategory = 'all';
+      let blSearchQuery = '';
+      let prevBingoCount = 0;
+      let saveIndicatorTimeout = null;
+      let toastTimeout = null;
+      let confirmCallback = null;
+
+      // --- DOM Refs ---
+      const saveIndicator = document.getElementById('save-indicator');
+      const tabBtnBucket = document.getElementById('tab-btn-bucket');
+      const tabBtnBingo = document.getElementById('tab-btn-bingo');
+      const viewBucket = document.getElementById('view-bucket');
+      const viewBingo = document.getElementById('view-bingo');
+
+      const btnExportJson = document.getElementById('btn-export-json');
+      const btnImportJson = document.getElementById('btn-import-json');
+      const jsonImportInput = document.getElementById('json-import-input');
+
+      // Bucket List DOM
+      const blStatTotal = document.getElementById('bl-stat-total');
+      const blStatDone = document.getElementById('bl-stat-done');
+      const blStatLeft = document.getElementById('bl-stat-left');
+      const blStatPercent = document.getElementById('bl-stat-percent');
+      const blProgressBar = document.getElementById('bl-progress-bar');
+      const blAddForm = document.getElementById('bl-add-form');
+      const blInputText = document.getElementById('bl-input-text');
+      const blInputCategory = document.getElementById('bl-input-category');
+      const blInputPriority = document.getElementById('bl-input-priority');
+      const blFilterCategoryEl = document.getElementById('bl-filter-category');
+      const blSearchEl = document.getElementById('bl-search');
+      const blListEl = document.getElementById('bl-list');
+
+      // Bingo DOM
+      const bingoModeEditBtn = document.getElementById('bingo-mode-edit');
+      const bingoModePlayBtn = document.getElementById('bingo-mode-play');
+      const bingoEditCounter = document.getElementById('bingo-edit-counter');
+      const bingoFilledCount = document.getElementById('bingo-filled-count');
+      const bingoPlayStats = document.getElementById('bingo-play-stats');
+      const bingoHitsCount = document.getElementById('bingo-hits-count');
+      const bingoLinesCount = document.getElementById('bingo-lines-count');
+      const btnBingoHideMode = document.getElementById('btn-bingo-hide-mode');
+      const hideModeDot = document.getElementById('hide-mode-dot');
+      const btnBingoShuffle = document.getElementById('btn-bingo-shuffle');
+      const btnBingoDownload = document.getElementById('btn-bingo-download');
+      const btnBingoClear = document.getElementById('btn-bingo-clear');
+      const bingoHelperText = document.getElementById('bingo-helper-text');
+      const bingoCardFrame = document.getElementById('bingo-card-frame');
+      const bingoTitleInput = document.getElementById('bingo-title-input');
+      const bingoGridEl = document.getElementById('bingo-grid');
+
+      // Modal & Toast DOM
+      const confirmModal = document.getElementById('confirm-modal');
+      const confirmTitle = document.getElementById('confirm-title');
+      const confirmDesc = document.getElementById('confirm-desc');
+      const confirmCancel = document.getElementById('confirm-cancel');
+      const confirmOk = document.getElementById('confirm-ok');
+      const toastEl = document.getElementById('toast');
+      const toastIcon = document.getElementById('toast-icon');
+      const toastMsg = document.getElementById('toast-msg');
+
+      // --- Confetti Engine ---
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+      let confettiParticles = [];
+      let confettiAnimId = null;
+
+      function resizeConfetti() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeConfetti);
+      resizeConfetti();
+
+      function launchConfetti(mini = false, originX = window.innerWidth / 2, originY = window.innerHeight * 0.35) {
+        const colors = ['#f43f5e', '#fbbf24', '#10b981', '#38bdf8', '#ffffff', '#a855f7'];
+        const count = mini ? 28 : 110;
+        for (let i = 0; i < count; i++) {
+          confettiParticles.push({
+            x: originX + (Math.random() - 0.5) * (mini ? 40 : 180),
+            y: originY + (Math.random() - 0.5) * 30,
+            vx: (Math.random() - 0.5) * (mini ? 8 : 14),
+            vy: -Math.random() * (mini ? 7 : 12) - 3,
+            size: Math.random() * (mini ? 5 : 7) + 3,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 12,
+            life: 1,
+            decay: mini ? 0.02 + Math.random() * 0.015 : 0.008 + Math.random() * 0.008
+          });
+        }
+        if (!confettiAnimId) animateConfetti();
+      }
+
+      function animateConfetti() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiParticles = confettiParticles.filter(p => p.life > 0);
+        for (const p of confettiParticles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.3;
+          p.vx *= 0.99;
+          p.rot += p.vRot;
+          p.life -= p.decay;
+
+          confettiCtx.save();
+          confettiCtx.globalAlpha = Math.max(0, p.life);
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate((p.rot * Math.PI) / 180);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          confettiCtx.restore();
+        }
+        if (confettiParticles.length > 0) {
+          confettiAnimId = requestAnimationFrame(animateConfetti);
+        } else {
+          confettiAnimId = null;
+          confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+
+      // --- Toast & Modal Helpers ---
+      function showToast(message, icon = '✨') {
+        toastMsg.textContent = message;
+        toastIcon.textContent = icon;
+        toastEl.classList.remove('translate-y-20', 'opacity-0');
+        toastEl.classList.add('translate-y-0', 'opacity-100');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastEl.classList.remove('translate-y-0', 'opacity-100');
+          toastEl.classList.add('translate-y-20', 'opacity-0');
+        }, 2800);
+      }
+
+      function openConfirm(title, desc, okText, onConfirm) {
+        confirmTitle.textContent = title;
+        confirmDesc.textContent = desc;
+        confirmOk.textContent = okText;
+        confirmCallback = onConfirm;
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      confirmCancel.addEventListener('click', closeConfirm);
+      confirmModal.addEventListener('click', (e) => {
+        if (e.target === confirmModal) closeConfirm();
+      });
+      confirmOk.addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirm();
+      });
+
+      // --- Persistence ---
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          saveIndicator.style.opacity = '1';
+          if (saveIndicatorTimeout) clearTimeout(saveIndicatorTimeout);
+          saveIndicatorTimeout = setTimeout(() => {
+            saveIndicator.style.opacity = '0.65';
+          }, 1200);
+        } catch (err) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed.activeTab === 'bucket' || parsed.activeTab === 'bingo') {
+            state.activeTab = parsed.activeTab;
+          }
+          if (Array.isArray(parsed.bucketList)) {
+            state.bucketList = parsed.bucketList;
+          }
+          if (parsed.bingo && Array.isArray(parsed.bingo.cells) && parsed.bingo.cells.length === 25) {
+            state.bingo = {
+              title: typeof parsed.bingo.title === 'string' ? parsed.bingo.title : 'ŠTA ĆE SE DESIT U 2027.?',
+              palette: PALETTES[parsed.bingo.palette] ? parsed.bingo.palette : 'crimson',
+              mode: parsed.bingo.mode === 'play' ? 'play' : 'edit',
+              hideMode: Boolean(parsed.bingo.hideMode),
+              cells: parsed.bingo.cells.map(c => ({
+                text: typeof c.text === 'string' ? c.text : '',
+                status: ['none', 'yes', 'no'].includes(c.status) ? c.status : 'none',
+                revealed: Boolean(c.revealed)
+              }))
+            };
+          }
+        } catch (err) {
+          // Ignore invalid JSON
+        }
+      }
+
+      // --- Tab Switching ---
+      function switchTab(tab) {
+        state.activeTab = tab;
+        const isBucket = tab === 'bucket';
+
+        viewBucket.classList.toggle('hidden', !isBucket);
+        viewBingo.classList.toggle('hidden', isBucket);
+
+        if (isBucket) {
+          tabBtnBucket.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-rose-600 text-white shadow-sm';
+          tabBtnBingo.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white';
+        } else {
+          tabBtnBingo.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-rose-600 text-white shadow-sm';
+          tabBtnBucket.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-300 hover:text-white';
+          renderBingo();
+        }
+        saveState();
+      }
+
+      tabBtnBucket.addEventListener('click', () => switchTab('bucket'));
+      tabBtnBingo.addEventListener('click', () => switchTab('bingo'));
+
+      // --- JSON Export / Import ---
+      btnExportJson.addEventListener('click', () => {
+        const dataStr = JSON.stringify(state, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `planer-2027-backup.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Sigurnosna kopija je preuzeta.', '💾');
+      });
+
+      btnImportJson.addEventListener('click', () => {
+        jsonImportInput.value = '';
+        jsonImportInput.click();
+      });
+
+      jsonImportInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const imported = JSON.parse(evt.target.result);
+            if (!imported || !Array.isArray(imported.bucketList) || !imported.bingo || !Array.isArray(imported.bingo.cells) || imported.bingo.cells.length !== 25) {
+              showToast('Neispravan format datoteke.', '⚠️');
+              return;
+            }
+            state = imported;
+            saveState();
+            renderBucketList();
+            renderBingo();
+            switchTab(state.activeTab || 'bucket');
+            showToast('Podaci su uspješno uvezeni!', '✅');
+          } catch (err) {
+            showToast('Greška pri čitanju JSON datoteke.', '⚠️');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // ==================== BUCKET LIST LOGIC ====================
+      function renderBucketList() {
+        const total = state.bucketList.length;
+        const done = state.bucketList.filter(i => i.done).length;
+        const left = total - done;
+        const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+        blStatTotal.textContent = total;
+        blStatDone.textContent = done;
+        blStatLeft.textContent = left;
+        blStatPercent.textContent = `${percent}%`;
+        blProgressBar.style.width = `${percent}%`;
+
+        // Filter items
+        const query = blSearchQuery.trim().toLowerCase();
+        const filtered = state.bucketList.filter(item => {
+          if (blFilterStatus === 'active' && item.done) return false;
+          if (blFilterStatus === 'done' && !item.done) return false;
+          if (blFilterCategory !== 'all' && item.category !== blFilterCategory) return false;
+          if (query && !item.text.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        blListEl.innerHTML = '';
+
+        if (filtered.length === 0) {
+          blListEl.innerHTML = `
+            <div class="glass-card rounded-2xl p-10 text-center border-dashed border-white/15">
+              <p class="text-slate-400 text-sm">
+                ${total === 0 ? 'Tvoj Bucket list za 2027. je trenutno prazan. Dodaj prvu stavku iznad!' : 'Nema stavki koje odgovaraju odabranim filterima.'}
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        filtered.forEach((item) => {
+          const realIndex = state.bucketList.findIndex(x => x.id === item.id);
+          const row = document.createElement('div');
+          row.className = `glass-card rounded-xl px-3.5 py-3 flex items-center gap-3 transition hover:border-white/15 ${item.done ? 'bucket-item-done opacity-80' : ''}`;
+          row.dataset.id = item.id;
+
+          const catClass = CATEGORY_COLORS[item.category] || CATEGORY_COLORS['Ostalo'];
+          const prioClass = PRIORITY_COLORS[item.priority] || PRIORITY_COLORS['Srednji'];
+
+          row.innerHTML = `
+            <!-- Checkbox -->
+            <button
+              type="button"
+              data-bl-action="toggle"
+              aria-label="Označi kao ostvareno"
+              class="w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
+                item.done
+                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                  : 'border-slate-500 hover:border-rose-400 bg-transparent text-transparent'
+              }"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </button>
+
+            <!-- Text & Badges -->
+            <div class="flex-1 min-w-0">
+              <div
+                data-bl-action="edit"
+                title="Klikni za uređivanje"
+                class="bucket-text text-sm sm:text-[15px] font-medium text-slate-100 break-words cursor-text hover:text-white transition"
+              >${escapeHtml(item.text)}</div>
+              <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${catClass}">${item.category}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${prioClass}">${item.priority}</span>
+              </div>
+            </div>
+
+            <!-- Controls: Up / Down / Delete -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-bl-action="up"
+                title="Pomakni gore"
+                ${realIndex === 0 ? 'disabled' : ''}
+                class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:pointer-events-none transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                data-bl-action="down"
+                title="Pomakni dolje"
+                ${realIndex === state.bucketList.length - 1 ? 'disabled' : ''}
+                class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:pointer-events-none transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                data-bl-action="delete"
+                title="Obriši"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          `;
+
+          blListEl.appendChild(row);
+        });
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      blAddForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = blInputText.value.trim();
+        if (!text) return;
+
+        state.bucketList.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          text,
+          category: blInputCategory.value,
+          priority: blInputPriority.value,
+          done: false
+        });
+
+        blInputText.value = '';
+        saveState();
+        renderBucketList();
+      });
+
+      // Bucket List Event Delegation
+      blListEl.addEventListener('click', (e) => {
+        const actionEl = e.target.closest('[data-bl-action]');
+        if (!actionEl) return;
+        const row = actionEl.closest('[data-id]');
+        if (!row) return;
+
+        const id = row.dataset.id;
+        const idx = state.bucketList.findIndex(x => x.id === id);
+        if (idx === -1) return;
+
+        const action = actionEl.dataset.blAction;
+
+        if (action === 'toggle') {
+          state.bucketList[idx].done = !state.bucketList[idx].done;
+          saveState();
+          renderBucketList();
+          if (state.bucketList[idx].done) {
+            const rect = actionEl.getBoundingClientRect();
+            launchConfetti(true, rect.left + rect.width / 2, rect.top + rect.height / 2);
+            const updatedRow = blListEl.querySelector(`[data-id="${id}"]`);
+            if (updatedRow) updatedRow.classList.add('just-completed');
+          }
+        } else if (action === 'delete') {
+          state.bucketList.splice(idx, 1);
+          saveState();
+          renderBucketList();
+        } else if (action === 'up' && idx > 0) {
+          const temp = state.bucketList[idx - 1];
+          state.bucketList[idx - 1] = state.bucketList[idx];
+          state.bucketList[idx] = temp;
+          saveState();
+          renderBucketList();
+        } else if (action === 'down' && idx < state.bucketList.length - 1) {
+          const temp = state.bucketList[idx + 1];
+          state.bucketList[idx + 1] = state.bucketList[idx];
+          state.bucketList[idx] = temp;
+          saveState();
+          renderBucketList();
+        } else if (action === 'edit') {
+          // Inline editing
+          const currentText = state.bucketList[idx].text;
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = currentText;
+          input.className = 'w-full bg-white/10 border border-rose-500/70 rounded-lg px-2.5 py-1 text-sm text-white outline-none';
+
+          const finishEdit = (save) => {
+            if (save) {
+              const val = input.value.trim();
+              if (val) {
+                state.bucketList[idx].text = val;
+                saveState();
+              }
+            }
+            renderBucketList();
+          };
+
+          input.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') finishEdit(true);
+            if (ev.key === 'Escape') finishEdit(false);
+          });
+          input.addEventListener('blur', () => finishEdit(true));
+
+          actionEl.replaceWith(input);
+          input.focus();
+          input.select();
+        }
+      });
+
+      // Bucket List Filters
+      document.querySelectorAll('.bl-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          blFilterStatus = btn.dataset.blStatus;
+          document.querySelectorAll('.bl-filter-btn').forEach(b => {
+            const active = b.dataset.blStatus === blFilterStatus;
+            b.className = active
+              ? 'bl-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white/15 text-white transition cursor-pointer'
+              : 'bl-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer';
+          });
+          renderBucketList();
+        });
+      });
+
+      blFilterCategoryEl.addEventListener('change', (e) => {
+        blFilterCategory = e.target.value;
+        renderBucketList();
+      });
+
+      blSearchEl.addEventListener('input', (e) => {
+        blSearchQuery = e.target.value;
+        renderBucketList();
+      });
+
+      // ==================== BINGO 2027 LOGIC ====================
+      function getBingoLines() {
+        const winningIndices = new Set();
+        let count = 0;
+        for (const line of WINNING_LINES) {
+          const ok = line.every(i => {
+            const c = state.bingo.cells[i];
+            const isVisible = !state.bingo.hideMode || c.revealed;
+            return isVisible && c.status === 'yes';
+          });
+          if (ok) {
+            count++;
+            line.forEach(i => winningIndices.add(i));
+          }
+        }
+        return { count, winningIndices };
+      }
+
+      function renderBingo(checkNewBingo = false) {
+        const isEdit = state.bingo.mode === 'edit';
+        const palette = PALETTES[state.bingo.palette] || PALETTES.crimson;
+
+        // Apply palette background
+        bingoCardFrame.style.background = palette.bgGrad;
+        bingoTitleInput.value = state.bingo.title;
+
+        // Update palette buttons
+        document.querySelectorAll('.palette-btn').forEach(btn => {
+          const active = btn.dataset.palette === state.bingo.palette;
+          btn.className = active
+            ? 'palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border border-white/50 bg-white/15 text-white transition cursor-pointer'
+            : 'palette-btn flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border border-white/10 bg-white/5 text-slate-300 hover:text-white transition cursor-pointer';
+        });
+
+        // Mode toggles & stats
+        if (isEdit) {
+          bingoModeEditBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white transition cursor-pointer';
+          bingoModePlayBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition cursor-pointer';
+          bingoEditCounter.classList.remove('hidden');
+          bingoPlayStats.classList.add('hidden');
+          btnBingoHideMode.classList.add('hidden');
+          bingoHelperText.textContent = 'Klikni u bilo koje polje i upiši svoje predviđanje za 2027.';
+        } else {
+          bingoModePlayBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white transition cursor-pointer';
+          bingoModeEditBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition cursor-pointer';
+          bingoEditCounter.classList.add('hidden');
+          bingoPlayStats.classList.remove('hidden');
+          btnBingoHideMode.classList.remove('hidden');
+          hideModeDot.className = state.bingo.hideMode
+            ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+            : 'w-2 h-2 rounded-full bg-slate-500';
+          bingoHelperText.textContent = state.bingo.hideMode
+            ? 'Klikni na skriveno polje za otkrivanje, a zatim označi ✓ ili ✕.'
+            : 'Klikni na polje za označavanje (Ostvareno / Neostvareno).';
+        }
+
+        const filled = state.bingo.cells.filter(c => c.text.trim().length > 0).length;
+        bingoFilledCount.textContent = `${filled}/25`;
+
+        const { count: bingoCount, winningIndices } = getBingoLines();
+        const hits = state.bingo.cells.filter(c => (!state.bingo.hideMode || c.revealed) && c.status === 'yes').length;
+        bingoHitsCount.textContent = `${hits}/25`;
+        bingoLinesCount.textContent = bingoCount;
+
+        if (checkNewBingo && !isEdit && bingoCount > prevBingoCount) {
+          launchConfetti(false);
+          showToast(bingoCount > 1 ? `BINGO! (${bingoCount} linije!)` : 'BINGO! Čestitke!', '🏆');
+        }
+        prevBingoCount = bingoCount;
+
+        // Render 25 cells
+        bingoGridEl.innerHTML = '';
+
+        state.bingo.cells.forEach((cell, idx) => {
+          if (isEdit) {
+            // EDIT MODE CELL
+            const wrap = document.createElement('div');
+            wrap.className = 'aspect-square bg-white rounded-xl p-1.5 sm:p-2.5 flex flex-col items-center justify-center relative shadow-md border-2 border-black/10 focus-within:border-slate-900 focus-within:ring-2 focus-within:ring-white/60 transition';
+            wrap.innerHTML = `
+              <span class="absolute top-1 left-1.5 text-[9px] sm:text-[10px] font-bold text-slate-400 select-none pointer-events-none">${idx + 1}</span>
+              <textarea
+                data-bingo-edit="${idx}"
+                maxlength="85"
+                placeholder="Polje ${idx + 1}"
+                class="bingo-textarea w-full h-full flex items-center justify-center text-slate-900 font-bold text-[10px] sm:text-xs md:text-sm leading-tight pt-2.5 placeholder-slate-300"
+              >${escapeHtml(cell.text)}</textarea>
+            `;
+            bingoGridEl.appendChild(wrap);
+          } else {
+            // PLAY MODE CELL
+            const isFlipped = !state.bingo.hideMode || cell.revealed;
+            const scene = document.createElement('div');
+            scene.className = `bingo-scene aspect-square select-none ${isFlipped ? 'is-flipped' : ''} ${
+              isFlipped && cell.status === 'yes' ? 'status-yes' : ''
+            } ${isFlipped && cell.status === 'no' ? 'status-no' : ''} ${
+              winningIndices.has(idx) ? 'is-bingo' : ''
+            }`;
+            scene.dataset.index = idx;
+
+            const displayText = cell.text.trim() ? escapeHtml(cell.text) : `<span class="opacity-35 italic font-normal">Prazno #${idx + 1}</span>`;
+
+            scene.innerHTML = `
+              <div class="bingo-inner">
+                <!-- Hidden Front -->
+                <div class="bingo-face bingo-front flex flex-col items-center justify-center p-2" data-bingo-action="reveal">
+                  <span class="text-lg sm:text-2xl font-display font-extrabold text-white/85">${idx + 1}</span>
+                  <span class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">Otkrij</span>
+                </div>
+
+                <!-- Revealed Back -->
+                <div class="bingo-face bingo-back flex flex-col justify-between p-1.5 sm:p-2 cursor-pointer" data-bingo-action="cycle">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[9px] sm:text-[10px] font-bold opacity-45">#${idx + 1}</span>
+                    ${state.bingo.hideMode ? `
+                      <button type="button" data-bingo-action="hide" title="Sakrij polje" class="w-4 h-4 sm:w-5 sm:h-5 rounded flex items-center justify-center opacity-45 hover:opacity-100 hover:bg-black/10 transition cursor-pointer">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65" />
+                        </svg>
+                      </button>
+                    ` : ''}
+                  </div>
+
+                  <div class="bingo-play-text flex-1 flex items-center justify-center text-center font-bold text-[10px] sm:text-xs md:text-[13px] leading-tight px-0.5 break-words overflow-hidden">
+                    ${displayText}
+                  </div>
+
+                  <div class="flex items-center gap-1 pt-1">
+                    <button type="button" data-bingo-action="yes" title="Ostvareno" class="flex-1 py-0.5 rounded text-[10px] sm:text-xs font-black transition cursor-pointer ${
+                      cell.status === 'yes' ? 'bg-white text-emerald-700' : 'bg-emerald-500/15 hover:bg-emerald-500 text-emerald-700 hover:text-white'
+                    }">✓</button>
+                    <button type="button" data-bingo-action="no" title="Neostvareno" class="flex-1 py-0.5 rounded text-[10px] sm:text-xs font-black transition cursor-pointer ${
+                      cell.status === 'no' ? 'bg-rose-600 text-white' : 'bg-rose-500/15 hover:bg-rose-600 text-rose-700 hover:text-white'
+                    }">✕</button>
+                  </div>
+                </div>
+              </div>
+            `;
+            bingoGridEl.appendChild(scene);
+          }
+        });
+      }
+
+      // Bingo Title Edit
+      bingoTitleInput.addEventListener('input', (e) => {
+        state.bingo.title = e.target.value;
+        saveState();
+      });
+
+      // Bingo Grid Input (Edit mode)
+      bingoGridEl.addEventListener('input', (e) => {
+        const ta = e.target.closest('[data-bingo-edit]');
+        if (!ta) return;
+        const idx = Number(ta.dataset.bingoEdit);
+        state.bingo.cells[idx].text = ta.value;
+        const filled = state.bingo.cells.filter(c => c.text.trim().length > 0).length;
+        bingoFilledCount.textContent = `${filled}/25`;
+        saveState();
+      });
+
+      // Bingo Grid Click (Play mode)
+      bingoGridEl.addEventListener('click', (e) => {
+        if (state.bingo.mode !== 'play') return;
+        const actionEl = e.target.closest('[data-bingo-action]');
+        if (!actionEl) return;
+        const scene = actionEl.closest('.bingo-scene');
+        if (!scene) return;
+
+        const idx = Number(scene.dataset.index);
+        const action = actionEl.dataset.bingoAction;
+        const cell = state.bingo.cells[idx];
+
+        if (action === 'reveal') {
+          cell.revealed = true;
+          saveState();
+          renderBingo(true);
+        } else if (action === 'hide') {
+          e.stopPropagation();
+          cell.revealed = false;
+          cell.status = 'none';
+          saveState();
+          renderBingo(false);
+        } else if (action === 'yes') {
+          e.stopPropagation();
+          cell.status = cell.status === 'yes' ? 'none' : 'yes';
+          saveState();
+          renderBingo(true);
+        } else if (action === 'no') {
+          e.stopPropagation();
+          cell.status = cell.status === 'no' ? 'none' : 'no';
+          saveState();
+          renderBingo(false);
+        } else if (action === 'cycle') {
+          // Clicking the card body toggles between 'yes' and 'none'
+          cell.status = cell.status === 'yes' ? 'none' : 'yes';
+          saveState();
+          renderBingo(true);
+        }
+      });
+
+      // Bingo Mode & Tools
+      bingoModeEditBtn.addEventListener('click', () => {
+        state.bingo.mode = 'edit';
+        saveState();
+        renderBingo(false);
+      });
+
+      bingoModePlayBtn.addEventListener('click', () => {
+        state.bingo.mode = 'play';
+        saveState();
+        renderBingo(false);
+      });
+
+      btnBingoHideMode.addEventListener('click', () => {
+        state.bingo.hideMode = !state.bingo.hideMode;
+        saveState();
+        renderBingo(false);
+      });
+
+      document.querySelectorAll('.palette-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bingo.palette = btn.dataset.palette;
+          saveState();
+          renderBingo(false);
+        });
+      });
+
+      btnBingoShuffle.addEventListener('click', () => {
+        const arr = state.bingo.cells;
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        saveState();
+        renderBingo(false);
+        showToast('Polja su izmiješana!', '🔀');
+      });
+
+      btnBingoClear.addEventListener('click', () => {
+        openConfirm(
+          'Očisti Bingo mrežu?',
+          'Ovim ćeš obrisati tekst i status svih 25 polja na svojoj Bingo 2027 kartici.',
+          'Očisti mrežu',
+          () => {
+            state.bingo.cells = Array.from({ length: 25 }, () => ({ text: '', status: 'none', revealed: false }));
+            prevBingoCount = 0;
+            saveState();
+            renderBingo(false);
+            showToast('Bingo mreža je očišćena.', '🧹');
+          }
+        );
+      });
+
+      // --- High-Res PNG Export via HTML5 Canvas (1200x1450) ---
+      btnBingoDownload.addEventListener('click', () => {
+        const canvas = document.createElement('canvas');
+        const W = 1200;
+        const H = 1450;
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        const palette = PALETTES[state.bingo.palette] || PALETTES.crimson;
+
+        // Background
+        ctx.fillStyle = palette.canvasBg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle vignette overlay
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, 'rgba(255,255,255,0.08)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Title
+        const title = (state.bingo.title || 'ŠTA ĆE SE DESIT U 2027.?').toUpperCase();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        let titleFontSize = 68;
+        ctx.font = `800 ${titleFontSize}px "Plus Jakarta Sans", "Inter", sans-serif`;
+        while (ctx.measureText(title).width > W - 140 && titleFontSize > 34) {
+          titleFontSize -= 2;
+          ctx.font = `800 ${titleFontSize}px "Plus Jakarta Sans", "Inter", sans-serif`;
+        }
+        ctx.fillText(title, W / 2, 135);
+
+        // 5x5 Grid dimensions
+        const marginX = 75;
+        const gridTop = 240;
+        const gridSize = W - marginX * 2; // 1050px
+        const cellSize = gridSize / 5; // 210px
+
+        // Grid shadow
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(marginX, gridTop, gridSize, gridSize);
+        ctx.restore();
+
+        // Helper for word wrapping inside a cell
+        function wrapText(text, maxWidth, font) {
+          ctx.font = font;
+          const words = text.split(/\s+/).filter(Boolean);
+          const lines = [];
+          let current = '';
+
+          for (const word of words) {
+            const test = current ? `${current} ${word}` : word;
+            if (ctx.measureText(test).width <= maxWidth) {
+              current = test;
+            } else {
+              if (current) lines.push(current);
+              current = word;
+            }
+          }
+          if (current) lines.push(current);
+          return lines;
+        }
+
+        // Draw 25 cells
+        for (let i = 0; i < 25; i++) {
+          const row = Math.floor(i / 5);
+          const col = i % 5;
+          const x = marginX + col * cellSize;
+          const y = gridTop + row * cellSize;
+          const cell = state.bingo.cells[i];
+
+          // Cell fill
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x, y, cellSize, cellSize);
+
+          // Cell border
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, cellSize, cellSize);
+
+          // Cell text
+          const text = cell.text.trim();
+          if (text) {
+            const pad = 20;
+            const maxW = cellSize - pad * 2;
+            const maxH = cellSize - pad * 2;
+
+            let fontSize = 30;
+            let lines = [];
+            let lineHeight = fontSize * 1.22;
+
+            while (fontSize >= 16) {
+              const font = `700 ${fontSize}px "Inter", sans-serif`;
+              lines = wrapText(text, maxW, font);
+              lineHeight = fontSize * 1.22;
+              const totalH = lines.length * lineHeight;
+              const widest = Math.max(...lines.map(l => ctx.measureText(l).width), 0);
+              if (totalH <= maxH && widest <= maxW) break;
+              fontSize -= 2;
+            }
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `700 ${fontSize}px "Inter", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const startY = y + cellSize / 2 - ((lines.length - 1) * lineHeight) / 2;
+            lines.forEach((line, li) => {
+              ctx.fillText(line, x + cellSize / 2, startY + li * lineHeight);
+            });
+          }
+        }
+
+        // Subtle Footer
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.font = '600 22px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('2027. Planer', W / 2, gridTop + gridSize + 80);
+
+        // Trigger PNG download
+        const link = document.createElement('a');
+        link.download = 'bingo-2027.png';
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('Bingo slika (PNG) je preuzeta!', '🖼️');
+      });
+
+      // --- Init ---
+      loadState();
+      renderBucketList();
+      renderBingo(false);
+      switchTab(state.activeTab);
+    })();
+  </script>
+</body>
+</html>
